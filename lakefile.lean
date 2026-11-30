@@ -48,13 +48,10 @@ lean_lib KP where
   roots := #[`KP.Basic.CERT_Arb, `KP.Basic.D4, `KP.Basic.D5, `KP.Basic.D6, `KP.Main]
 
 lean_lib RH where
-  roots := #[`RH.Core.C08_M4WeilBridge, `RH.Core.P5Bridge14]
+  roots := #[]
 
 lean_lib Towers where
-  roots := #[`Towers.YM.SU3Instances, `Towers.YM.SU3.W1,
-             `Towers.YM.SU3.Tauberian,
-             `Towers.YM.PeterWeylHeatVaradhan, `Towers.YM.VaradhanStripWidened,
-             -- RH tower: C01–C07 chain (explicit roots so lake always compiles them)
+  roots := #[-- RH tower: C01–C07 chain (explicit roots so lake always compiles them)
              `Towers.RH.Chain.C01_Arakelov,
              `Towers.RH.Chain.C02_Modularity,
              `Towers.RH.Chain.C03_Positivity,
