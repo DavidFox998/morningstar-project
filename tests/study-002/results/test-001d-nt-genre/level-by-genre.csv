@@ -1,0 +1,5 @@
+genre,n_books,n_verses,buckets_pass,total_buckets,books_consistent,books_counted,verdict
+gospels,4,3756,8,9,1.000000,4,PASS
+letters,21,2764,5,9,0.368421,19,FAIL
+acts,1,1002,6,9,1.000000,1,FAIL
+revelation,1,405,4,7,0.000000,1,FAIL
