@@ -1,0 +1,4 @@
+corpus,buckets_pass,total_buckets,books_consistent,books_counted,verdict
+quran-uthmani,9,9,0.628571,70,FAIL
+quran-uthmani-stripped,8,9,0.763158,76,PASS
+quran-simple,9,9,0.701299,77,PASS
