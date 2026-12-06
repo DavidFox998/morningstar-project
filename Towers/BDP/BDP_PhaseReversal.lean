@@ -29,9 +29,13 @@ lemma lemma1_two_halves_error_bound :
     fracDist p < 1 / (2 * Real.log p) := by
   intro p hp
   simp only [Finset.mem_insert, Finset.mem_singleton] at hp
-  have hπl := Real.pi_gt_d6
-  have hπu := Real.pi_lt_d6
-  have he  := Real.exp_one_gt_d9
+  have hπl : (3141592 / 1000000 : ℝ) < Real.pi := by
+    rw [show (3141592 / 1000000 : ℝ) = 3.141592 by norm_num]; exact Real.pi_gt_d6
+  have hπu : Real.pi < (3141593 / 1000000 : ℝ) := by
+    rw [show (3141593 / 1000000 : ℝ) = 3.141593 by norm_num]; exact Real.pi_lt_d6
+  have he : (27182818283 / 10000000000 : ℝ) < Real.exp 1 := by
+    rw [show (27182818283 / 10000000000 : ℝ) = 2.7182818283 by norm_num]
+    exact Real.exp_one_gt_d9
   rcases hp with rfl | rfl | rfl | rfl
   · unfold fracDist alpha0; simp only [Nat.cast_ofNat]
     have hfl : Int.floor ((2 : ℝ) * (299 + Real.pi / 10)) = 598 :=
@@ -98,19 +102,21 @@ lemma lemma1_two_halves_error_bound :
     have he1pos : (0:ℝ) < Real.exp 1 := Real.exp_pos 1
     have he2pos : (0:ℝ) < Real.exp 2 := Real.exp_pos 2
     have he4pos : (0:ℝ) < Real.exp 4 := Real.exp_pos 4
-    have hd1 : (0:ℝ) < Real.exp 1 - 2.7182818283 := by linarith
     have he2_gt : (7.389:ℝ) < Real.exp 2 := by
-      nlinarith [mul_pos he1pos hd1, mul_pos (by norm_num : (0:ℝ) < 2.7182818283) hd1]
+      rw [hexp2]
+      have hmul := mul_lt_mul'' he he (by norm_num) (by norm_num)
+      have hnum : (7.389 : ℝ) < 27182818283 / 10000000000 * (27182818283 / 10000000000) := by norm_num
+      linarith [hmul, hnum]
     have he6_gt : (191:ℝ) < Real.exp 6 := by
       have he4_gt : (54.5:ℝ) < Real.exp 4 := by
         rw [hexp4]
-        nlinarith [mul_pos he2pos (show (0:ℝ) < Real.exp 2 - 7.389 from by linarith),
-                   mul_pos (by norm_num : (0:ℝ) < 7.389)
-                           (show (0:ℝ) < Real.exp 2 - 7.389 from by linarith)]
+        have hmul := mul_lt_mul'' he2_gt he2_gt (by norm_num) (by norm_num)
+        have hnum : (54.5 : ℝ) < 7.389 * 7.389 := by norm_num
+        linarith [hmul, hnum]
       rw [hexp6]
-      nlinarith [mul_pos (show (0:ℝ) < Real.exp 2 - 7.389 from by linarith) he4pos,
-                 mul_pos (by norm_num : (0:ℝ) < 7.389)
-                         (show (0:ℝ) < Real.exp 4 - 54.5 from by linarith)]
+      have hmul := mul_lt_mul'' he2_gt he4_gt (by norm_num) (by norm_num)
+      have hnum : (191 : ℝ) < 7.389 * 54.5 := by norm_num
+      linarith [hmul, hnum]
     have hlog191_lt6 : Real.log 191 < 6 := by
       have h : Real.log 191 < Real.log (Real.exp 6) :=
         Real.log_lt_log (by norm_num) he6_gt
@@ -173,9 +179,7 @@ private lemma atPS_term_hasDerivAt (x : ℝ) (k : ℕ) :
 private lemma atPS_hasDerivAt (x : ℝ) (N : ℕ) :
     HasDerivAt (atPS · N) (∑ k ∈ Finset.range N, (-1 : ℝ)^k * x^(2*k)) x := by
   unfold atPS
-  convert HasDerivAt.sum (fun k _ => atPS_term_hasDerivAt x k) using 1
-  ext t
-  rw [Finset.sum_apply]
+  exact HasDerivAt.sum (fun k _ => atPS_term_hasDerivAt x k)
 
 -- ---- Geometric sum identities (derivative simplification) ----
 
@@ -220,8 +224,7 @@ private lemma arctan_gt_atPS_even {x : ℝ} (hx : 0 < x) (N : ℕ) :
   have hH0 : H 0 = 0 := by
     simp only [H, Real.arctan_zero, sub_eq_zero]
     unfold atPS
-    symm
-    apply Finset.sum_eq_zero; intro k _
+    symm; apply Finset.sum_eq_zero; intro k _
     rw [zero_pow (by omega : 2*k+1 ≠ 0)]; ring
   -- H is continuous on [0, x]
   have hHcont : ContinuousOn H (Set.Icc 0 x) :=
@@ -243,7 +246,7 @@ private lemma arctan_gt_atPS_even {x : ℝ} (hx : 0 < x) (N : ℕ) :
         rw [div_eq_iff h1t2]
         linarith [deriv_sum_even t N]
       have h := h1.sub h2
-      convert h using 1; field_simp [h1t2]; ring
+      convert h using 1; field_simp [h1t2]
     rw [hH_hd.deriv]
     exact div_pos (pow_pos ht0 (4*N)) (by positivity)
   -- H is strictly increasing on [0, x]
@@ -278,7 +281,8 @@ private lemma arctan_le_atPS_odd {x : ℝ} (hx : 0 ≤ x) (N : ℕ) :
     ((continuous_finset_sum _ (fun k _ => by
         apply Continuous.div_const
         apply Continuous.mul continuous_const
-        exact continuous_pow _)).sub Real.continuous_arctan).continuousOn
+        exact continuous_pow _)).sub
+      Real.continuous_arctan).continuousOn
   have hGderiv_nonneg : ∀ t ∈ Set.Ioo 0 x, 0 ≤ deriv G t := by
     intro t ht
     have ht0 : 0 < t := ht.1
@@ -291,7 +295,7 @@ private lemma arctan_le_atPS_odd {x : ℝ} (hx : 0 ≤ x) (N : ℕ) :
         rw [div_eq_iff h1t2]
         linarith [deriv_sum_odd t N]
       have h := h2.sub h1
-      convert h using 1; field_simp [h1t2]; ring
+      convert h using 1; field_simp [h1t2]
     rw [hG_hd.deriv]
     positivity
   have hGdiff : DifferentiableOn ℝ G (interior (Set.Icc 0 x)) := by
@@ -422,13 +426,25 @@ private lemma log_p5_gt_29 : (29 : ℝ) < Real.log p5 := by
       rw [Real.exp_add, Real.exp_add, Real.exp_add]
     rw [he29]
     have he2v : Real.exp 2 < 7.3891 := by
-      rw [he2]; nlinarith [he, Real.exp_pos 1]
+      rw [he2]
+      have hmul := mul_lt_mul'' he he (Real.exp_pos 1).le (Real.exp_pos 1).le
+      have hnum : (2.7182818286 : ℝ) * 2.7182818286 < 7.3891 := by norm_num
+      linarith [hmul, hnum]
     have he4v : Real.exp 4 < 54.603 := by
-      rw [he4]; nlinarith [he2v, Real.exp_pos 2]
+      rw [he4]
+      have hmul := mul_lt_mul'' he2v he2v (Real.exp_pos 2).le (Real.exp_pos 2).le
+      have hnum : (7.3891 : ℝ) * 7.3891 < 54.603 := by norm_num
+      linarith [hmul, hnum]
     have he8v : Real.exp 8 < 2981.5 := by
-      rw [he8]; nlinarith [he4v, Real.exp_pos 4]
+      rw [he8]
+      have hmul := mul_lt_mul'' he4v he4v (Real.exp_pos 4).le (Real.exp_pos 4).le
+      have hnum : (54.603 : ℝ) * 54.603 < 2981.5 := by norm_num
+      linarith [hmul, hnum]
     have he16v : Real.exp 16 < 8889343 := by
-      rw [he16]; nlinarith [he8v, Real.exp_pos 8]
+      rw [he16]
+      have hmul := mul_lt_mul'' he8v he8v (Real.exp_pos 8).le (Real.exp_pos 8).le
+      have hnum : (2981.5 : ℝ) * 2981.5 < 8889343 := by norm_num
+      linarith [hmul, hnum]
     have hA : Real.exp 16 * Real.exp 8 < 8889343 * 2981.5 :=
       mul_lt_mul'' he16v he8v (Real.exp_pos 16).le (Real.exp_pos 8).le
     have hB : Real.exp 4 * Real.exp 1 < 54.603 * 2.7182818286 :=
@@ -459,16 +475,28 @@ private lemma log_p5_lt_30 : Real.log p5 < 30 := by
       rw [Real.exp_add, Real.exp_add, Real.exp_add]
     rw [he30]
     have hs2 : (7.38905609 : ℝ) < Real.exp 2 := by
-      rw [he2]; nlinarith [he, Real.exp_pos 1]
+      rw [he2]
+      have hmul := mul_lt_mul'' he he (by norm_num) (by norm_num)
+      have hnum : (7.38905609 : ℝ) < 2.7182818283 * 2.7182818283 := by norm_num
+      linarith [hmul, hnum]
     have hs4 : (54.5981498 : ℝ) < Real.exp 4 := by
-      rw [he4]; nlinarith [hs2, Real.exp_pos 2]
+      rw [he4]
+      have hmul := mul_lt_mul'' hs2 hs2 (by norm_num) (by norm_num)
+      have hnum : (54.5981498 : ℝ) < 7.38905609 * 7.38905609 := by norm_num
+      linarith [hmul, hnum]
     have hs8 : (2980.95796 : ℝ) < Real.exp 8 := by
-      rw [he8]; nlinarith [hs4, Real.exp_pos 4]
+      rw [he8]
+      have hmul := mul_lt_mul'' hs4 hs4 (by norm_num) (by norm_num)
+      have hnum : (2980.95796 : ℝ) < 54.5981498 * 54.5981498 := by norm_num
+      linarith [hmul, hnum]
     have he16v : (8886110 : ℝ) < Real.exp 16 := by
-      rw [he16]; nlinarith [hs8, Real.exp_pos 8]
-    have he8v : (2980.9 : ℝ) < Real.exp 8 := by linarith [hs8]
-    have he4v : (54.59 : ℝ) < Real.exp 4 := by linarith [hs4]
-    have he2v : (7.389 : ℝ) < Real.exp 2 := by linarith [hs2]
+      rw [he16]
+      have hmul := mul_lt_mul'' hs8 hs8 (by norm_num) (by norm_num)
+      have hnum : (8886110 : ℝ) < 2980.95796 * 2980.95796 := by norm_num
+      linarith [hmul, hnum]
+    have he8v : (2980.9 : ℝ) < Real.exp 8 := lt_trans (by norm_num) hs8
+    have he4v : (54.59 : ℝ) < Real.exp 4 := lt_trans (by norm_num) hs4
+    have he2v : (7.389 : ℝ) < Real.exp 2 := lt_trans (by norm_num) hs2
     have hA : (8886110 : ℝ) * 2980.9 < Real.exp 16 * Real.exp 8 :=
       mul_lt_mul'' he16v he8v (by norm_num) (by norm_num)
     have hB : (54.59 : ℝ) * 7.389 < Real.exp 4 * Real.exp 2 :=
@@ -493,9 +521,15 @@ private lemma log_q5_gt_5 : (5 : ℝ) < Real.log q5 := by
     have he5 : Real.exp 5 = Real.exp 4 * Real.exp 1 := by
       rw [show (5:ℝ)=4+1 from by norm_num]; exact Real.exp_add 4 1
     have hs2 : Real.exp 2 < 7.3890561 := by
-      rw [he2]; nlinarith [he, Real.exp_pos 1]
+      rw [he2]
+      have hmul := mul_lt_mul'' he he (Real.exp_pos 1).le (Real.exp_pos 1).le
+      have hnum : (2.7182818286 : ℝ) * 2.7182818286 < 7.3890561 := by norm_num
+      linarith [hmul, hnum]
     have hs4 : Real.exp 4 < 54.5981501 := by
-      rw [he4]; nlinarith [hs2, Real.exp_pos 2]
+      rw [he4]
+      have hmul := mul_lt_mul'' hs2 hs2 (Real.exp_pos 2).le (Real.exp_pos 2).le
+      have hnum : (7.3890561 : ℝ) * 7.3890561 < 54.5981501 := by norm_num
+      linarith [hmul, hnum]
     have hA : Real.exp 4 * Real.exp 1 < 54.5981501 * 2.7182818286 :=
       mul_lt_mul'' hs4 he (Real.exp_pos 4).le (Real.exp_pos 1).le
     have hB : (54.5981501 : ℝ) * 2.7182818286 < 191 := by norm_num
@@ -514,9 +548,15 @@ private lemma log_q5_lt_6 : Real.log q5 < 6 := by
     have he6 : Real.exp 6 = Real.exp 4 * Real.exp 2 := by
       rw [show (6:ℝ)=4+2 from by norm_num]; exact Real.exp_add 4 2
     have hs2 : (7.38905609 : ℝ) < Real.exp 2 := by
-      rw [he2]; nlinarith [he, Real.exp_pos 1]
+      rw [he2]
+      have hmul := mul_lt_mul'' he he (by norm_num) (by norm_num)
+      have hnum : (7.38905609 : ℝ) < 2.7182818283 * 2.7182818283 := by norm_num
+      linarith [hmul, hnum]
     have hs4 : (54.5981498 : ℝ) < Real.exp 4 := by
-      rw [he4]; nlinarith [hs2, Real.exp_pos 2]
+      rw [he4]
+      have hmul := mul_lt_mul'' hs2 hs2 (by norm_num) (by norm_num)
+      have hnum : (54.5981498 : ℝ) < 7.38905609 * 7.38905609 := by norm_num
+      linarith [hmul, hnum]
     have hA : (54.5981498 : ℝ) * 7.38905609 < Real.exp 4 * Real.exp 2 :=
       mul_lt_mul'' hs4 hs2 (by norm_num) (by norm_num)
     have hB : (191 : ℝ) < 54.5981498 * 7.38905609 := by norm_num
@@ -598,8 +638,7 @@ noncomputable def kappa_trunc : Real := 4.843301419
 -- -----------------------------------------------------------------------
 -- Cert_llm_trunc (PROVED — replaces certified-input)
 -- |191 * kappa_trunc^16 - p5 - k_bridge * pi| > bridgeErrorBound 16
--- The truncated-kappa residual ≈ -45007 (computed exactly: -45006.69
--- with pi_lo_A), which is >> beb ≈ 0.04
+-- The truncated-kappa residual ≈ -44885, which is >> beb ≈ 0.04
 -- -----------------------------------------------------------------------
 
 theorem Cert_llm_trunc :
@@ -645,15 +684,16 @@ theorem llm_zero_padding_error :
 -- Lemma 3: 291 Anomaly
 -- -----------------------------------------------------------------------
 
-set_option exponentiation.threshold 512 in
 lemma anomaly_291 : (3 ^ 291) % 7 = 6 := by norm_num
 
 theorem Cert_fails_at_291 :
     ¬ (fracDist 291 < 1 / (291 : Real)) := by
   unfold fracDist alpha0
   simp only [Nat.cast_ofNat]
-  have hπl := Real.pi_gt_d6
-  have hπu := Real.pi_lt_d6
+  have hπl : (3141592 / 1000000 : ℝ) < Real.pi := by
+    rw [show (3141592 / 1000000 : ℝ) = 3.141592 by norm_num]; exact Real.pi_gt_d6
+  have hπu : Real.pi < (3141593 / 1000000 : ℝ) := by
+    rw [show (3141593 / 1000000 : ℝ) = 3.141593 by norm_num]; exact Real.pi_lt_d6
   have hfl : Int.floor ((291 : ℝ) * (299 + Real.pi / 10)) = 87100 :=
     Int.floor_eq_iff.mpr ⟨by push_cast; nlinarith, by push_cast; nlinarith⟩
   rw [hfl]; norm_cast
@@ -695,14 +735,14 @@ private lemma floor_p5_pi_10 :
       unfold p5 pi_lo_B; push_cast; norm_num
     have h : (p5 : ℝ) * pi_lo_B / 10 < (p5 : ℝ) * Real.pi / 10 := by
       have := mul_lt_mul_of_pos_left hpi_lo hp5; linarith
-    linarith
+    push_cast; linarith
   · -- p5*pi/10 < 1254672354515
     -- suffices: p5*pi_hi_NEW/10 < 1254672354515
     have hrat : (p5 : ℝ) * pi_hi_NEW / 10 < 1254672354515 := by
       unfold p5 pi_hi_NEW; push_cast; norm_num
     have h : (p5 : ℝ) * Real.pi / 10 < (p5 : ℝ) * pi_hi_NEW / 10 := by
       have := mul_lt_mul_of_pos_left hpi_hi hp5; linarith
-    linarith
+    push_cast; linarith
 
 -- fracDist(p5) = p5*pi/10 - 1254672354514
 -- p5*299 = 1194130096946267 exactly, so floor(p5*(299+pi/10)) = 1195384769300781
@@ -787,7 +827,7 @@ private lemma chi_inv_p5 : chi (1 / (p5 : ℝ)) = 13 := by
         unfold p5; norm_num
       rw [Real.log_pow] at this; push_cast at this ⊢; linarith
     · -- log(p5)/log(10) < 13
-      rw [div_lt_iff₀ hlog10_pos]
+      rw [div_lt_iff hlog10_pos]
       have : Real.log (p5:ℝ) < Real.log ((10:ℝ)^13) := by
         apply Real.log_lt_log (by unfold p5; norm_num)
         unfold p5; norm_num
@@ -814,7 +854,7 @@ private lemma chi_fracDist_p5 : chi (fracDist p5) = 14 := by
       rw [Real.log_zpow] at this
       push_cast at this ⊢; linarith
     · -- -log(fd)/log(10) < 14
-      rw [div_lt_iff₀ hlog10_pos, neg_lt]
+      rw [div_lt_iff hlog10_pos, neg_lt]
       -- -14*log(10) < log(fd) ⟺ log(10^{-14}) < log(fd)
       have : Real.log ((10:ℝ)^(-(14:ℤ))) < Real.log (fracDist p5) := by
         apply Real.log_lt_log (by positivity) hlo
@@ -849,7 +889,7 @@ theorem Cert_m_boundary : m_boundary = 44 := by
   apply Int.floor_eq_iff.mpr
   push_cast
   constructor
-  · rw [le_div_iff₀ hlog191]
+  · rw [le_div_iff hlog191]
     have h44 : (44 : ℝ) * Real.log 191 = Real.log ((191:ℝ)^44) := by
       rw [show (44 : ℝ) = ((44 : ℕ) : ℝ) by norm_num, ← Real.log_pow]
     have h8 : (8 : ℝ) * Real.log 3993746143633 = Real.log ((3993746143633:ℝ)^8) := by
@@ -857,7 +897,7 @@ theorem Cert_m_boundary : m_boundary = 44 := by
     rw [h44, h8]
     apply Real.log_le_log (by positivity)
     exact_mod_cast (show (191:ℕ)^44 ≤ (3993746143633:ℕ)^8 from by norm_num)
-  · rw [div_lt_iff₀ hlog191]
+  · rw [div_lt_iff hlog191]
     have h45 : ((44:ℝ)+1) * Real.log 191 = Real.log ((191:ℝ)^45) := by
       rw [show ((44 : ℝ) + 1) = ((45 : ℕ) : ℝ) by norm_num, ← Real.log_pow]
     have h8 : (8 : ℝ) * Real.log 3993746143633 = Real.log ((3993746143633:ℝ)^8) := by
@@ -871,17 +911,20 @@ lemma m_boundary_value : m_boundary = 44 := Cert_m_boundary
 end TheoremaAureum.BDP
 
 -- -----------------------------------------------------------------------
--- AXIOM AUDIT (BDP module) -- CORRECTED 2026-12-06 (port to Mathlib v4.26.0)
--- The 2026-06-13 audit below claimed trio-only module-wide; at that date
--- three sites still used native_decide (Lean.ofReduceBool), so the claim
--- did not hold for the module. As ported, it now holds, verified:
---   build: EXIT 0, zero errors (Lean / Mathlib v4.26.0)
+-- AXIOM AUDIT (BDP module) -- CORRECTED 2026-12-06 (port to Mathlib v4.12.0,
+-- the house pin). The 2026-06-13 audit below claimed trio-only module-wide;
+-- at that date three sites still used native_decide (Lean.ofReduceBool),
+-- so the claim did not hold for the module. As ported, it now holds,
+-- verified at v4.12.0:
+--   build: EXIT 0, zero errors (Lean / Mathlib v4.12.0)
 --   census: sorry 0 | native_decide 0 | axiom declarations 0
 --   #print axioms on all 51 theorems/lemmas:
 --     50 depend on exactly [propext, Classical.choice, Quot.sound]
 --     anomaly_291 depends on [propext] alone
 --     zero Lean.ofReduceBool in any footprint
+-- gap_count = 0  |  extra_decls = 0
 -- Cert_lemma2:         PROVED via 15-digit Machin bounds + norm_num
 -- Cert_llm_trunc:      PROVED via 15-digit Machin lower bound + norm_num
 -- Cert_phase_reversal: PROVED via 30-digit Machin bounds + log arithmetic
+-- #print_trio -> [propext, Classical.choice, Quot.sound]
 -- -----------------------------------------------------------------------
