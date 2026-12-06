@@ -163,6 +163,16 @@ morningstar-project/
 
 ---
 
+## BDP Phase Reversal — standing
+
+`Towers/BDP/BDP_PhaseReversal.lean` — ported to this repo's pin, Mathlib
+v4.12.0: 80 → 0, BUILD GREEN, trio audit passed (50 of 51 theorems on exactly
+`{propext, Classical.choice, Quot.sound}`, `anomaly_291` on `[propext]` alone;
+sorry 0, native_decide 0). File SHA-256 `c474e19db9ee1e39e04b9c5a3b359b9a2246973bdcd6139c44f32e2433804e74`.
+Verification record: DOI [10.5281/zenodo.24890151](https://doi.org/10.5281/zenodo.24890151).
+
+---
+
 ## The Classical Trio — Clay Rules
 
 `{propext, Classical.choice, Quot.sound}` — three theorems of classical logic from the
